@@ -4,8 +4,7 @@
 //
 // The initial scan reads every markdown file once (cachedRead, so it is the
 // metadata cache's copy when available) in small batches, yielding to the
-// event loop between batches so a large vault does not freeze the UI at
-// startup. After that only the files that change are re-read.
+// event loop between batches. Vault events only read files once indexing starts.
 
 import { TFile, TAbstractFile, type App, type Plugin } from "obsidian";
 
@@ -46,6 +45,10 @@ export class VaultIndex {
 
   private notify(): void {
     for (const l of this.listeners) l();
+  }
+
+  scanIfNeeded(): void {
+    if (!this.ready && !this.scanning) void this.scanAll();
   }
 
   /** Re-read every markdown file. A scan started while one is running supersedes it. */
@@ -109,6 +112,7 @@ export class VaultIndex {
   }
 
   private async onFileChanged(f: TAbstractFile): Promise<void> {
+    if (!this.ready && !this.scanning) return;
     if (!(f instanceof TFile) || f.extension !== "md") return;
     await this.refreshFile(f);
   }
