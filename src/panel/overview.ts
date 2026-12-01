@@ -49,14 +49,23 @@ export class PendingOverviewView extends ItemView {
   async onOpen(): Promise<void> {
     this.contentEl.addClass("tc-panel", "tc-overview");
     this.unsubscribe = this.host.index.onChange(() => this.rerender());
+    const workspace = this.app.workspace;
+    const startIndex = () => this.host.index.scanIfNeeded();
     this.registerEvent(
-      this.app.workspace.on("active-leaf-change", () => this.markActiveRow()),
+      workspace.on("active-leaf-change", (leaf) => {
+        // Restoring the workspace can also activate this leaf without user input.
+        if (leaf === this.leaf && workspace.layoutReady &&
+            this.contentEl.win.navigator.userActivation?.isActive) {
+          startIndex();
+        }
+        this.markActiveRow();
+      }),
     );
     this.registerEvent(this.app.workspace.on("file-open", () => this.markActiveRow()));
+    this.registerDomEvent(this.contentEl, "click", startIndex);
+    this.registerDomEvent(this.contentEl, "keydown", startIndex);
     this.render();
-    if (!this.host.index.ready && !this.host.index.scanning) {
-      void this.host.index.scanAll();
-    }
+    if (workspace.layoutReady) startIndex();
   }
 
   async onClose(): Promise<void> {
@@ -85,10 +94,12 @@ export class PendingOverviewView extends ItemView {
     });
     setIcon(rescan, index.scanning ? "loader" : "refresh-cw");
     if (index.scanning) rescan.addClass("tc-overview-spinning");
-    rescan.addEventListener("click", () => void index.scanAll());
+    rescan.addEventListener("click", () => {
+      if (!index.scanning) void index.scanAll();
+    });
 
-    const countsText = index.scanning && !index.ready
-      ? "Scanning vault…"
+    const countsText = !index.ready
+      ? (index.scanning ? "Scanning vault…" : "Select this panel to scan the vault.")
       : sum.files === 0
         ? "Nothing to review in this vault."
         : `${sum.files} ${sum.files === 1 ? "file" : "files"} · ${describeSummary(sum)}`;

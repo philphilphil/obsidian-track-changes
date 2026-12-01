@@ -24,7 +24,7 @@ Your agent needs to know the mark format. Two starting points:
 - Comment on a suggestion — the comment shows inside the suggestion's card and goes away when the suggestion is accepted or rejected
 - **Human authoring** — insert or mark selections as any of the five CriticMarkup forms yourself, from the command palette or the *Track changes* right-click submenu, stamped with your name and date like a reply
 - **Finalize for publish** — resolves all remaining markup in one pass
-- **Pending changes overview** — a vault-wide list of every note that still has suggestions, comments or highlights, most to review first, with per-file counts; click a row to open the note and its review panel. A status-bar item shows the vault-wide total (hidden when there is nothing to review) and opens the overview
+- **Pending changes overview** — a vault-wide list of every note that still has suggestions, comments or highlights, most to review first, with per-file counts; click a row to open the note and its review panel. Opening the overview starts the first scan. Once indexed, the status bar shows the total when items are pending. Enable *Index pending changes at startup* to get the count as soon as the vault opens
 - Reading mode: accepted preview or raw side-by-side
 - Custom colors and tint intensity for additions, deletions, highlights, comments and AI-added text
 - Code blocks left alone

@@ -63,6 +63,7 @@ export interface TrackChangesCriticMarkupSettings {
   /** Show the vault-wide "N to review · M files" item in the status bar
    *  (hidden automatically when nothing is pending). On by default. */
   showPendingStatusBar: boolean;
+  indexOnStartup: boolean;
   /** Colour overrides for marks; `""` per entry keeps the built-in colour. */
   colors: MarkColors;
   /** Percentage multiplier on the tint alphas (100 = built-in strength). */
@@ -82,6 +83,7 @@ export const DEFAULT_SETTINGS: TrackChangesCriticMarkupSettings = {
   replyDateStyle: "date",
   panelLocation: "sidebar",
   showPendingStatusBar: true,
+  indexOnStartup: false,
   colors: { ...EMPTY_MARK_COLORS },
   markIntensity: DEFAULT_MARK_INTENSITY,
   finalize: { ...DEFAULT_FINALIZE },
@@ -172,8 +174,13 @@ export class TrackChangesCriticMarkupSettingsTab extends PluginSettingTab {
             control: { type: "toggle", key: "confirmBeforeDelete" },
           },
           {
+            name: "Index pending changes at startup",
+            desc: "Scan all Markdown notes when Obsidian starts. By default, opening the pending changes overview starts the first scan.",
+            control: { type: "toggle", key: "indexOnStartup" },
+          },
+          {
             name: "Show pending count in status bar",
-            desc: "A vault-wide \"N to review · M files\" item in the status bar; click it to open the pending changes overview. Hidden when nothing is pending.",
+            desc: "Show the total once the vault has been indexed and has pending items. Click the count to open the overview.",
             control: { type: "toggle", key: "showPendingStatusBar" },
           },
         ],

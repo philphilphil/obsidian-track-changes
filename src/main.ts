@@ -118,8 +118,7 @@ export default class TrackChangesCriticMarkupPlugin extends Plugin {
   async onload(): Promise<void> {
     await this.loadSettings();
 
-    // Vault-wide index of pending review items. Events are registered now;
-    // the first full scan waits for the layout so startup isn't slowed.
+    // The overview and status bar share one index for this session.
     this.index = new VaultIndex(this.app);
     this.index.register(this);
     this.index.onChange(() => this.updateStatusBar());
@@ -161,7 +160,7 @@ export default class TrackChangesCriticMarkupPlugin extends Plugin {
     this.addCommand({
       id: "rescan-pending-changes",
       name: "Rescan vault for pending changes",
-      callback: () => void this.index.scanAll(),
+      callback: () => this.openOverview(true),
     });
     this.addCommand({
       id: "finalize-for-publish",
@@ -308,11 +307,9 @@ export default class TrackChangesCriticMarkupPlugin extends Plugin {
     // Settings tab.
     this.addSettingTab(new TrackChangesCriticMarkupSettingsTab(this.app, this));
 
-    // Don't force-open the panel on first run; user can use the ribbon/command.
-    // The vault scan waits for the layout so it never competes with startup.
-    this.app.workspace.onLayoutReady(() => {
-      void this.index.scanAll();
-    });
+    if (this.settings.indexOnStartup) {
+      this.app.workspace.onLayoutReady(() => this.index.scanIfNeeded());
+    }
   }
 
   // ---- vault-wide pending overview ----
@@ -326,23 +323,19 @@ export default class TrackChangesCriticMarkupPlugin extends Plugin {
     return new PendingOverviewView(leaf, host);
   }
 
-  private async openOverview(): Promise<void> {
+  private async openOverview(rescan = false): Promise<void> {
     const workspace = this.app.workspace;
+    const refreshExistingIndex = rescan && this.index.ready && !this.index.scanning;
     const existing = workspace.getLeavesOfType(OVERVIEW_VIEW_TYPE)[0];
-    if (existing) {
-      await workspace.revealLeaf(existing);
-      return;
-    }
-    // Left sidebar: Obsidian's convention puts vault-wide navigation (file
-    // explorer, search, tags) on the left and per-note context (outline,
-    // backlinks, the review panel) on the right.
-    const leaf = workspace.getLeftLeaf(false);
+    const leaf = existing ?? workspace.getLeftLeaf(false);
     if (!leaf) {
       new Notice("Could not open the pending changes overview.");
       return;
     }
-    await leaf.setViewState({ type: OVERVIEW_VIEW_TYPE, active: true });
+    if (!existing) await leaf.setViewState({ type: OVERVIEW_VIEW_TYPE, active: true });
     await workspace.revealLeaf(leaf);
+    if (refreshExistingIndex && !this.index.scanning) void this.index.scanAll();
+    else this.index.scanIfNeeded();
   }
 
   /** Open a note in the main area and show the review panel for it. */
@@ -373,7 +366,7 @@ export default class TrackChangesCriticMarkupPlugin extends Plugin {
   updateStatusBar(): void {
     const el = this.statusBarEl;
     if (!el) return;
-    if (!this.settings.showPendingStatusBar) {
+    if (!this.settings.showPendingStatusBar || !this.index.ready) {
       el.hide();
       return;
     }
@@ -412,6 +405,7 @@ export default class TrackChangesCriticMarkupPlugin extends Plugin {
       replyDateStyle: stored.replyDateStyle === "datetime" ? "datetime" : "date",
       panelLocation: stored.panelLocation === "split" ? "split" : "sidebar",
       showPendingStatusBar: stored.showPendingStatusBar !== false,
+      indexOnStartup: stored.indexOnStartup === true,
       revealChangeMarkupAtCursor: stored.revealChangeMarkupAtCursor !== false,
       colors,
       markIntensity: Number.isFinite(intensity)
